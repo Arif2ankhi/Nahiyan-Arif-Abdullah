@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.local
+.next/
+dist/
+my-memories/
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.mov
+.DS_Store
