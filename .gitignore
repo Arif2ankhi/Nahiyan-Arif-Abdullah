@@ -10,3 +10,8 @@ my-memories/
 *.mp4
 *.mov
 .DS_Store
+
+# Carousel hero photos are part of the app and must be deployed
+!client/public/carousel/*.jpg
+!client/public/carousel/*.jpeg
+!client/public/carousel/*.png
