@@ -77,6 +77,16 @@ const auth = betterAuth({
   baseURL: BETTER_AUTH_URL,
   secret: BETTER_AUTH_SECRET,
   trustedOrigins: allowedOrigins,
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        required: false,
+        input: false,
+        defaultValue: "user",
+      },
+    },
+  },
   emailAndPassword: { enabled: true },
   socialProviders: {
     google: {
@@ -95,6 +105,10 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
 
+function isAdminUser(user) {
+  return user?.role === "admin";
+}
+
 async function requireAuth(req, res, next) {
   const session = await auth.api.getSession({
     headers: fromNodeHeaders(req.headers),
@@ -102,6 +116,21 @@ async function requireAuth(req, res, next) {
 
   if (!session) {
     return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  next();
+}
+
+async function requireAdmin(req, res, next) {
+  const session = await auth.api.getSession({
+    headers: fromNodeHeaders(req.headers),
+  });
+
+  if (!session) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  if (!isAdminUser(session.user)) {
+    return res.status(403).json({ error: "Forbidden" });
   }
 
   next();
@@ -198,7 +227,7 @@ app.post("/api/media/upload", requireAuth, upload.any(), async (req, res) => {
   res.status(201).json({ _id: insertedId, ...item });
 });
 
-app.delete("/api/media/:id", requireAuth, async (req, res) => {
+app.delete("/api/media/:id", requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   if (!ObjectId.isValid(id)) {

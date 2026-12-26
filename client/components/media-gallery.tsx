@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { LoaderCircle, Maximize2, Plus, Trash2 } from "lucide-react";
+import { LoaderCircle, Maximize2, Plus, Sparkles, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { MediaLightbox } from "@/components/media-lightbox";
+import { Pagination } from "@/components/pagination";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -27,6 +28,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { MediaItem } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+
+const PAGE_SIZE = 30;
 
 type MediaGalleryProps = {
   title: string;
@@ -49,6 +52,7 @@ export function MediaGallery({
 }: MediaGalleryProps) {
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user.id;
+  const isAdmin = session?.user.role === "admin";
   const [items, setItems] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +61,8 @@ export function MediaGallery({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const galleryRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (isPending) return;
@@ -66,6 +72,7 @@ export function MediaGallery({
       setError(null);
       setLoading(false);
       setLightboxIndex(null);
+      setPage(1);
       return;
     }
 
@@ -79,6 +86,7 @@ export function MediaGallery({
     setError(null);
     setActionError(null);
     setLightboxIndex(null);
+    setPage(1);
 
     fetch(`/api/media?${params}`, {
       credentials: "include",
@@ -119,6 +127,28 @@ export function MediaGallery({
     setActionError(null);
     setDeleteError(null);
     setDeleteTarget(item);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const visibleItems = items.slice(pageStart, pageStart + PAGE_SIZE);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  function handlePageChange(nextPage: number) {
+    const clamped = Math.min(Math.max(1, nextPage), totalPages);
+    if (clamped === currentPage) return;
+    setPage(clamped);
+    setLightboxIndex(null);
+    window.requestAnimationFrame(() => {
+      galleryRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
   }
 
   function handleDialogOpenChange(open: boolean) {
@@ -172,7 +202,7 @@ export function MediaGallery({
     uploadHrefProp ?? (fallbackQuery ? `/upload?${fallbackQuery}` : "/upload");
 
   return (
-    <section>
+    <section ref={galleryRef} className="scroll-mt-32">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
         <div>
           {eyebrow && (
@@ -260,22 +290,37 @@ export function MediaGallery({
         </Card>
       ) : items.length === 0 ? (
         <Card className="rounded-3xl border-dashed border-sky-200/90 bg-white/60 dark:border-sky-400/20 dark:bg-slate-900/40">
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
-            <p>No memories here yet.</p>
+          <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-linear-to-br from-teal-100 to-sky-100 text-teal-600 shadow-sm dark:from-teal-400/15 dark:to-sky-400/15 dark:text-teal-300">
+              <Sparkles
+                aria-hidden="true"
+                className="size-7"
+                strokeWidth={2}
+              />
+            </div>
+            <div className="space-y-1">
+              <p className="text-base font-semibold text-slate-800 dark:text-slate-100">
+                No memories here yet
+              </p>
+              <p className="mx-auto max-w-sm text-sm text-muted-foreground">
+                Photos and videos for this chapter will appear here soon.
+              </p>
+            </div>
             <Link
               href={uploadHref}
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "rounded-full bg-linear-to-r from-teal-500 to-sky-500 px-4 text-white shadow-md shadow-teal-500/25 hover:from-teal-600 hover:to-sky-600 hover:text-white",
+                "gap-1.5 rounded-full bg-linear-to-r from-teal-500 to-sky-500 px-4 text-white shadow-md shadow-teal-500/25 hover:from-teal-600 hover:to-sky-600 hover:text-white dark:from-teal-400 dark:to-sky-400 dark:text-slate-950 dark:shadow-sky-500/20 dark:hover:from-teal-300 dark:hover:to-sky-300 dark:hover:text-slate-950",
               )}
             >
+              <Plus aria-hidden="true" className="size-4" strokeWidth={2.4} />
               Upload a memory
             </Link>
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item, index) => (
+          {visibleItems.map((item, index) => (
             <div
               key={item._id}
               className="group/card relative aspect-[4/5] overflow-hidden rounded-2xl border border-white/70 bg-muted shadow-lg shadow-slate-900/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-500/10 dark:border-white/10 dark:bg-slate-900/70"
@@ -290,7 +335,7 @@ export function MediaGallery({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setLightboxIndex(index)}
+                  onClick={() => setLightboxIndex(pageStart + index)}
                   aria-label={`Enlarge ${item.filename || "memory"}`}
                   className="relative block size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-sky-400/60"
                 >
@@ -306,7 +351,7 @@ export function MediaGallery({
 
               <button
                 type="button"
-                onClick={() => setLightboxIndex(index)}
+                onClick={() => setLightboxIndex(pageStart + index)}
                 aria-label={`View details for ${item.filename || "memory"}`}
                 title="View memory"
                 className="absolute top-3 left-3 z-10 inline-flex size-9 items-center justify-center rounded-full border border-white/70 bg-white/85 text-slate-700 shadow-md backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-sky-500 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/40 dark:border-white/15 dark:bg-slate-900/80 dark:text-slate-100 dark:hover:bg-sky-500 dark:hover:text-white"
@@ -318,7 +363,7 @@ export function MediaGallery({
                 />
               </button>
 
-              {userId && (
+              {isAdmin && (
                 <button
                   type="button"
                   onClick={() => requestDelete(item)}
@@ -336,6 +381,15 @@ export function MediaGallery({
             </div>
           ))}
         </div>
+      )}
+
+      {!showSkeleton && userId && !error && items.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          className="mt-8"
+        />
       )}
 
       <MediaLightbox
