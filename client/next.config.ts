@@ -3,8 +3,14 @@ import type { NextConfig } from "next";
 const apiUrl = (
   process.env.API_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:5000"
+  ""
 ).replace(/\/$/, "");
+
+if (!apiUrl) {
+  throw new Error(
+    "Set API_URL or NEXT_PUBLIC_API_URL to the Express server URL.",
+  );
+}
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
@@ -19,6 +25,18 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "res.cloudinary.com",
+      },
+      {
+        protocol: "https",
+        hostname: "*.ytimg.com",
+      },
+      {
+        protocol: "https",
+        hostname: "img.youtube.com",
+      },
+      {
+        protocol: "https",
+        hostname: "yt3.ggpht.com",
       },
     ],
   },

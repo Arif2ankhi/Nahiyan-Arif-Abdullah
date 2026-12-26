@@ -12,6 +12,7 @@ import {
   GraduationCap,
   HeartHandshake,
   Lightbulb,
+  Palette,
   Sparkles,
   Star,
 } from "lucide-react";
@@ -101,6 +102,16 @@ const sections: MemorySection[] = [
     gradient:
       "from-pink-200 via-rose-100 to-orange-200 dark:from-pink-500/35 dark:via-rose-500/20 dark:to-orange-500/25",
     glow: "hover:shadow-pink-400/40 dark:hover:shadow-pink-500/20",
+  },
+  {
+    href: "/creations",
+    badge: "Little Creations",
+    title: "Silly Masterpieces",
+    description: "Block towers, wild drawings, crafts, and playful little faces.",
+    icon: Palette,
+    gradient:
+      "from-amber-200 via-lime-100 to-emerald-200 dark:from-amber-500/35 dark:via-lime-500/20 dark:to-emerald-500/25",
+    glow: "hover:shadow-amber-400/40 dark:hover:shadow-amber-500/20",
   },
   {
     href: "/videos",

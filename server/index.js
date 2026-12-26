@@ -13,14 +13,27 @@ const {
   PORT = 5000,
   MONGODB_URI,
   BETTER_AUTH_SECRET,
-  BETTER_AUTH_URL = "http://localhost:5000",
+  BETTER_AUTH_URL = process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : "http://localhost:5000",
   CLIENT_URL = "http://localhost:3000",
+  CORS_ORIGIN,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET,
 } = process.env;
+
+const allowedOrigins = [
+  ...new Set(
+    ["http://localhost:3000", CLIENT_URL, CORS_ORIGIN]
+      .filter(Boolean)
+      .flatMap((value) => value.split(","))
+      .map((value) => value.trim().replace(/\/+$/, ""))
+      .filter(Boolean),
+  ),
+];
 
 if (!MONGODB_URI) throw new Error("MONGODB_URI is required");
 if (!BETTER_AUTH_SECRET) throw new Error("BETTER_AUTH_SECRET is required");
@@ -47,7 +60,7 @@ const auth = betterAuth({
   database: mongodbAdapter(db),
   baseURL: BETTER_AUTH_URL,
   secret: BETTER_AUTH_SECRET,
-  trustedOrigins: [CLIENT_URL],
+  trustedOrigins: allowedOrigins,
   emailAndPassword: { enabled: true },
   socialProviders: {
     google: {
@@ -59,7 +72,7 @@ const auth = betterAuth({
 
 const app = express();
 
-app.use(cors({ origin: CLIENT_URL, credentials: true }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 
 // Mount Better Auth before the JSON parser so it can read the raw request body.
 app.all("/api/auth/*splat", toNodeHandler(auth));
@@ -194,15 +207,19 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-const server = app.listen(PORT, () => {
-  // console.log(`Server running on http://localhost:${PORT}`);
-  console.log(`Server running  for Abdullah`);
-});
-
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, async () => {
-    server.close();
-    await client.close();
-    process.exit(0);
+if (process.env.VERCEL !== "1") {
+  const server = app.listen(PORT, () => {
+    // console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Server running  for Abdullah`);
   });
+
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, async () => {
+      server.close();
+      await client.close();
+      process.exit(0);
+    });
+  }
 }
+
+export default app;

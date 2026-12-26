@@ -22,12 +22,13 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MediaItem } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { CHAPTERS, getChapter } from "@/lib/chapters";
+import { CHAPTERS, getChapter, getCurrentChapterYear } from "@/lib/chapters";
 import { cn } from "@/lib/utils";
 
 const CATEGORIES = [
   { value: "son", label: "Son — Nahiyan's moments" },
   { value: "family", label: "Family — everyone together" },
+  { value: "creations", label: "Little Creations — drawings, crafts & silly faces" },
 ] as const;
 
 type Category = (typeof CATEGORIES)[number]["value"];
@@ -37,17 +38,45 @@ const MAX_FILE_MB = 100;
 const selectClass =
   "h-9 w-full rounded-lg border border-input bg-white/70 px-3 text-sm text-foreground shadow-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900/60";
 
+type UploadFormProps = {
+  initialYear?: string;
+  initialCategory?: string;
+  initialType?: string;
+};
+
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function UploadForm() {
+function resolveInitialYear(value?: string) {
+  return CHAPTERS.some((chapter) => chapter.year === value) ? value : undefined;
+}
+
+function resolveInitialCategory(value?: string) {
+  return CATEGORIES.some((option) => option.value === value)
+    ? (value as Category)
+    : undefined;
+}
+
+export function UploadForm({
+  initialYear,
+  initialCategory,
+  initialType,
+}: UploadFormProps) {
   const { data: session, isPending } = authClient.useSession();
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [year, setYear] = useState(CHAPTERS[0]?.year ?? "2021-22");
-  const [category, setCategory] = useState<Category>("son");
+  const [year, setYear] = useState(
+    () => resolveInitialYear(initialYear) ?? getCurrentChapterYear(),
+  );
+  const [category, setCategory] = useState<Category>(
+    () => resolveInitialCategory(initialCategory) ?? "son",
+  );
+  const accept =
+    initialType === "video" || initialType === "image"
+      ? `${initialType}/*`
+      : "image/*,video/*";
   const [dragging, setDragging] = useState(false);
   const [status, setStatus] = useState<"idle" | "uploading" | "success">(
     "idle",
@@ -274,6 +303,17 @@ export function UploadForm() {
                         Family gallery
                       </Link>
                     )}
+                    {uploaded.category === "creations" && (
+                      <Link
+                        href="/creations"
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "rounded-full border-sky-200 bg-white/60 dark:border-sky-400/20 dark:bg-slate-900/50",
+                        )}
+                      >
+                        Little Creations gallery
+                      </Link>
+                    )}
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
                     Filed in {uploadedChapter?.title ?? uploaded.year} (
@@ -389,7 +429,7 @@ export function UploadForm() {
               <input
                 id="media-file"
                 type="file"
-                accept="image/*,video/*"
+                accept={accept}
                 disabled={uploading}
                 className="sr-only"
                 onChange={(event) => {

@@ -9,7 +9,11 @@ export const metadata: Metadata = {
 export default function VideosPage() {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-      <MediaGallery title="Videos" type="video" />
+      <MediaGallery
+        title="Videos"
+        type="video"
+        uploadHref="/upload?type=video"
+      />
     </main>
   );
 }

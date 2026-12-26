@@ -178,6 +178,16 @@ export function Navbar() {
 
           <li>
             <Link
+              href="/creations"
+              aria-current={isActive("/creations") ? "page" : undefined}
+              className={cn(pillBase, isActive("/creations") && pillActive)}
+            >
+              Little Creations
+            </Link>
+          </li>
+
+          <li>
+            <Link
               href="/videos"
               aria-current={isActive("/videos") ? "page" : undefined}
               className={cn(pillBase, isActive("/videos") && pillActive)}

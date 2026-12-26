@@ -110,7 +110,7 @@ function buildPublicId(filePath) {
 async function main() {
   const client = new MongoClient(MONGODB_URI);
   await client.connect();
-  const media = client.db().collection("media");
+  const media = client.db("abdullah").collection("media");
 
   try {
     await media.createIndex({ publicId: 1 }, { unique: true });

@@ -16,3 +16,12 @@ export const CHAPTERS: Chapter[] = [
 export function getChapter(year: string) {
   return CHAPTERS.find((chapter) => chapter.year === year);
 }
+
+export function getCurrentChapterYear(date = new Date()) {
+  const currentYear = date.getFullYear();
+  const chapter = [...CHAPTERS]
+    .reverse()
+    .find((entry) => Number(entry.year.slice(0, 4)) <= currentYear);
+
+  return chapter?.year ?? CHAPTERS[0]?.year ?? "2021-22";
+}

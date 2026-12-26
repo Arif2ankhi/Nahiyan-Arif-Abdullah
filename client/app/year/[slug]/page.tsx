@@ -32,6 +32,7 @@ export default async function YearPage({ params }: YearPageProps) {
             : "Photos and videos from the family archive."
         }
         year={slug}
+        uploadHref={`/upload?year=${slug}&category=son`}
       />
     </main>
   );

@@ -3,8 +3,19 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Trash2 } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { LoaderCircle, Maximize2, Plus, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { MediaLightbox } from "@/components/media-lightbox";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -24,6 +35,7 @@ type MediaGalleryProps = {
   year?: string;
   category?: string;
   type?: "image" | "video";
+  uploadHref?: string;
 };
 
 export function MediaGallery({
@@ -33,6 +45,7 @@ export function MediaGallery({
   year,
   category,
   type,
+  uploadHref: uploadHrefProp,
 }: MediaGalleryProps) {
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user.id;
@@ -40,7 +53,10 @@ export function MediaGallery({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<MediaItem | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (isPending) return;
@@ -49,6 +65,7 @@ export function MediaGallery({
       setItems([]);
       setError(null);
       setLoading(false);
+      setLightboxIndex(null);
       return;
     }
 
@@ -61,6 +78,7 @@ export function MediaGallery({
     setLoading(true);
     setError(null);
     setActionError(null);
+    setLightboxIndex(null);
 
     fetch(`/api/media?${params}`, {
       credentials: "include",
@@ -76,7 +94,13 @@ export function MediaGallery({
         return (await response.json()) as MediaItem[];
       })
       .then((data) => {
-        if (!controller.signal.aborted) setItems(data);
+        // Keep collections isolated even if the API returns an unexpected type.
+        const filtered = type
+          ? data.filter((entry) => entry.type === type)
+          : data;
+        // The API returns newest first; flip it so the album's last item
+        // appears first and the first item appears last.
+        if (!controller.signal.aborted) setItems([...filtered].reverse());
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -91,18 +115,27 @@ export function MediaGallery({
     return () => controller.abort();
   }, [userId, isPending, year, category, type]);
 
-  async function handleDelete(item: MediaItem) {
-    const label = item.filename || "this memory";
-    if (
-      !window.confirm(
-        `Delete "${label}"? It will be removed from Cloudinary and the archive.`,
-      )
-    ) {
-      return;
-    }
-
+  function requestDelete(item: MediaItem) {
     setActionError(null);
-    setDeletingId(item._id);
+    setDeleteError(null);
+    setDeleteTarget(item);
+  }
+
+  function handleDialogOpenChange(open: boolean) {
+    if (!open && isDeleting) return;
+    if (!open) {
+      setDeleteTarget(null);
+      setDeleteError(null);
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget || isDeleting) return;
+
+    const item = deleteTarget;
+    setActionError(null);
+    setDeleteError(null);
+    setIsDeleting(true);
 
     try {
       const response = await fetch(`/api/media/${item._id}`, {
@@ -120,16 +153,23 @@ export function MediaGallery({
       setItems((current) =>
         current.filter((entry) => entry._id !== item._id),
       );
+      setDeleteTarget(null);
     } catch (err: unknown) {
-      setActionError(
+      setDeleteError(
         err instanceof Error ? err.message : "Could not delete this memory.",
       );
     } finally {
-      setDeletingId(null);
+      setIsDeleting(false);
     }
   }
 
   const showSkeleton = isPending || (Boolean(userId) && loading);
+  const fallbackUploadParams = new URLSearchParams();
+  if (year) fallbackUploadParams.set("year", year);
+  if (category) fallbackUploadParams.set("category", category);
+  const fallbackQuery = fallbackUploadParams.toString();
+  const uploadHref =
+    uploadHrefProp ?? (fallbackQuery ? `/upload?${fallbackQuery}` : "/upload");
 
   return (
     <section>
@@ -147,11 +187,25 @@ export function MediaGallery({
             {description ?? "Photos and videos from the family archive."}
           </p>
         </div>
-        {userId && !loading && !error && (
-          <p className="rounded-full border border-sky-100 bg-white/60 px-3 py-1 text-xs font-medium text-muted-foreground dark:border-sky-400/10 dark:bg-slate-900/40">
-            {items.length} {items.length === 1 ? "memory" : "memories"}
-          </p>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {userId && !loading && !error && (
+            <p className="rounded-full border border-sky-100 bg-white/60 px-3 py-1 text-xs font-medium text-muted-foreground dark:border-sky-400/10 dark:bg-slate-900/40">
+              {items.length} {items.length === 1 ? "memory" : "memories"}
+            </p>
+          )}
+          {userId && (
+            <Link
+              href={uploadHref}
+              className={cn(
+                buttonVariants({ size: "sm" }),
+                "gap-1.5 rounded-full bg-linear-to-r from-teal-500 to-sky-500 px-4 text-white shadow-md shadow-teal-500/25 hover:from-teal-600 hover:to-sky-600 hover:text-white dark:from-teal-400 dark:to-sky-400 dark:text-slate-950 dark:shadow-sky-500/20 dark:hover:from-teal-300 dark:hover:to-sky-300 dark:hover:text-slate-950",
+              )}
+            >
+              <Plus aria-hidden="true" className="size-4" strokeWidth={2.4} />
+              Add Photo / Video
+            </Link>
+          )}
+        </div>
       </div>
 
       {actionError && (
@@ -209,7 +263,7 @@ export function MediaGallery({
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
             <p>No memories here yet.</p>
             <Link
-              href="/upload"
+              href={uploadHref}
               className={cn(
                 buttonVariants({ size: "sm" }),
                 "rounded-full bg-linear-to-r from-teal-500 to-sky-500 px-4 text-white shadow-md shadow-teal-500/25 hover:from-teal-600 hover:to-sky-600 hover:text-white",
@@ -221,33 +275,53 @@ export function MediaGallery({
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
-            <Card
+          {items.map((item, index) => (
+            <div
               key={item._id}
-              className="group/card gap-0 overflow-hidden rounded-2xl border-white/70 py-0 shadow-lg shadow-slate-900/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-500/10 dark:border-white/10 dark:bg-slate-900/70"
+              className="group/card relative aspect-[4/5] overflow-hidden rounded-2xl border border-white/70 bg-muted shadow-lg shadow-slate-900/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-500/10 dark:border-white/10 dark:bg-slate-900/70"
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-                {item.type === "video" ? (
-                  <video
-                    controls
-                    preload="metadata"
-                    src={item.url}
-                    className="size-full bg-black object-cover"
-                  />
-                ) : (
+              {item.type === "video" ? (
+                <video
+                  controls
+                  preload="metadata"
+                  src={item.url}
+                  className="size-full bg-black object-cover"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setLightboxIndex(index)}
+                  aria-label={`Enlarge ${item.filename || "memory"}`}
+                  className="relative block size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-sky-400/60"
+                >
                   <Image
                     src={item.url}
                     alt={item.filename || `${item.year} family memory`}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover transition-transform duration-300 group-hover/card:scale-105"
+                    className="object-cover object-top transition-transform duration-300 group-hover/card:scale-105"
                   />
-                )}
+                </button>
+              )}
 
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(index)}
+                aria-label={`View details for ${item.filename || "memory"}`}
+                title="View memory"
+                className="absolute top-3 left-3 z-10 inline-flex size-9 items-center justify-center rounded-full border border-white/70 bg-white/85 text-slate-700 shadow-md backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-sky-500 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/40 dark:border-white/15 dark:bg-slate-900/80 dark:text-slate-100 dark:hover:bg-sky-500 dark:hover:text-white"
+              >
+                <Maximize2
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={2.2}
+                />
+              </button>
+
+              {userId && (
                 <button
                   type="button"
-                  onClick={() => handleDelete(item)}
-                  disabled={deletingId === item._id}
+                  onClick={() => requestDelete(item)}
                   aria-label={`Delete ${item.filename || "memory"}`}
                   title="Delete memory"
                   className="absolute top-3 right-3 z-10 inline-flex size-9 items-center justify-center rounded-full border border-white/70 bg-white/85 text-slate-700 shadow-md backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-rose-500 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-400/40 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-slate-900/80 dark:text-slate-100 dark:hover:bg-rose-500 dark:hover:text-white"
@@ -258,20 +332,66 @@ export function MediaGallery({
                     strokeWidth={2.2}
                   />
                 </button>
-              </div>
-              <CardContent className="px-4 py-3">
-                <p className="truncate text-sm font-medium">
-                  {item.filename || `${item.year} memory`}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {item.year} · {item.category} ·{" "}
-                  {item.type === "video" ? "Video" : "Photo"}
-                </p>
-              </CardContent>
-            </Card>
+              )}
+            </div>
           ))}
         </div>
       )}
+
+      <MediaLightbox
+        items={items}
+        index={lightboxIndex}
+        onIndexChange={setLightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+      />
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={handleDialogOpenChange}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia className="rounded-full bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+              <Trash2 aria-hidden="true" />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Delete this memory?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove it from your archive and Cloudinary.
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-300"
+            >
+              {deleteError}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={isDeleting}
+              className="bg-rose-600 text-white shadow-sm hover:bg-rose-700 focus-visible:border-rose-500 focus-visible:ring-rose-400/40 dark:bg-rose-600 dark:hover:bg-rose-500 dark:focus-visible:ring-rose-400/40"
+            >
+              {isDeleting ? (
+                <>
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="size-4 animate-spin"
+                  />
+                  Deleting...
+                </>
+              ) : (
+                "Delete"
+              )}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
