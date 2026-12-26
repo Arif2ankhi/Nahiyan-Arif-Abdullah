@@ -38,8 +38,24 @@ const allowedOrigins = [
 if (!MONGODB_URI) throw new Error("MONGODB_URI is required");
 if (!BETTER_AUTH_SECRET) throw new Error("BETTER_AUTH_SECRET is required");
 
-const client = new MongoClient(MONGODB_URI);
-await client.connect();
+const globalForMongo = globalThis;
+
+async function getMongoClient() {
+  if (!globalForMongo.__familyMemoriesMongoClientPromise) {
+    const mongoClient = new MongoClient(MONGODB_URI);
+    globalForMongo.__familyMemoriesMongoClientPromise = mongoClient
+      .connect()
+      .then(() => mongoClient)
+      .catch((error) => {
+        globalForMongo.__familyMemoriesMongoClientPromise = undefined;
+        throw error;
+      });
+  }
+
+  return globalForMongo.__familyMemoriesMongoClientPromise;
+}
+
+const client = await getMongoClient();
 const db = client.db("abdullah");
 const media = db.collection("media");
 await media.createIndex({ publicId: 1 }, { unique: true });
@@ -103,6 +119,17 @@ function uploadBuffer(buffer, options) {
 
 app.get("/", (_req, res) => {
   res.json({ message: "Hello from the Family Memories Archive API" });
+});
+
+app.get("/api/health", async (_req, res) => {
+  try {
+    await getMongoClient();
+    await db.command({ ping: 1 });
+    res.status(200).json({ status: "ok", db: "connected" });
+  } catch (error) {
+    console.error("Health check failed:", error);
+    res.status(503).json({ status: "error", db: "disconnected" });
+  }
 });
 
 app.get("/api/media", requireAuth, async (req, res) => {
