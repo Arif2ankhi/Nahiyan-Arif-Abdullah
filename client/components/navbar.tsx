@@ -55,6 +55,14 @@ export function Navbar() {
 
         <div className="flex w-full items-center justify-end gap-1 sm:absolute sm:top-1/2 sm:right-4 sm:w-auto sm:-translate-y-1/2">
           <ThemeToggle />
+          {session && (
+            <span
+              title={session.user.name}
+              className="hidden max-w-36 truncate px-1.5 text-sm font-medium text-slate-600 sm:inline-block dark:text-slate-300"
+            >
+              {session.user.name}
+            </span>
+          )}
           {session ? (
             <Button
               variant="ghost"
