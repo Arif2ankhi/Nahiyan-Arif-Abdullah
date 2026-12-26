@@ -330,7 +330,7 @@ export function MediaGallery({
                   controls
                   preload="metadata"
                   src={item.url}
-                  className="size-full bg-black object-cover"
+                  className="size-full bg-slate-950 object-contain"
                 />
               ) : (
                 <button

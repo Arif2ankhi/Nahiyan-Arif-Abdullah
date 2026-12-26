@@ -106,7 +106,7 @@ export function MediaLightbox({
                     playsInline
                     preload="metadata"
                     src={item.url}
-                    className="max-h-full max-w-full rounded-xl bg-black shadow-2xl"
+                    className="max-h-[85vh] w-full max-w-full rounded-xl bg-black object-contain shadow-2xl"
                   />
                 ) : (
                   <Image

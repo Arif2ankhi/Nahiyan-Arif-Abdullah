@@ -326,7 +326,7 @@ export function UploadForm({
                       src={uploaded.url}
                       muted
                       playsInline
-                      className="pointer-events-none size-full object-cover"
+                      className="pointer-events-none size-full bg-slate-950 object-contain"
                     />
                   ) : (
                     <Image
